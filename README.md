@@ -14,7 +14,7 @@ The source repository for the FHS CEC Dongle. It gives Linux machines without CE
 
 | Train | Path | Tag | Assets |
 |---|---|---|---|
-| hardware | `hardware/` | `hardware-vX.Y.Z` | PCB and panel production files, STEP, case, programming package |
+| hardware | `hardware/` | `hardware-vX.Y.Z` | PCB and panel production files, STEP, case, programming package, compliance docs (schematic and block diagram PDFs) |
 | firmware | `firmware/` | `firmware-vX.Y.Z` | `fhs-cec-firmware.hex`, `fhs-cec-firmware.bin` |
 | driver | `driver/` | `driver-vX.Y.Z` | `fhs-cec-<version>.tar.gz` DKMS tarball |
 

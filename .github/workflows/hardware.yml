@@ -25,6 +25,10 @@ on:
         description: Build programming package
         type: boolean
         default: true
+      compliance:
+        description: Build compliance testing docs
+        type: boolean
+        default: true
 
 env:
   BOARD: hdmi-cec.kicad_pcb
@@ -119,6 +123,39 @@ jobs:
         with:
           name: hdmi-cec-step
           path: hardware/pcb/${{ env.STEP }}
+
+  compliance:
+    if: inputs.ref != '' || github.event_name != 'workflow_dispatch' || inputs.compliance
+    runs-on: ubuntu-latest
+    container:
+      image: kicad/kicad:10.0-full
+      options: --user root
+    defaults:
+      run:
+        working-directory: hardware/pcb
+    env:
+      COMPLIANCE_OUT: production/compliance
+      TYPST: 0.15.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Install curl for mise
+        run: apt-get update -qq && apt-get install -y -qq curl
+      - uses: jdx/mise-action@v2
+        with:
+          install: false
+      - name: Schematic
+        run: |
+          mkdir -p "$COMPLIANCE_OUT"
+          kicad-cli sch export pdf -o "$COMPLIANCE_OUT/hdmi-cec-schematic.pdf" "$SCHEMATIC"
+      - name: Block diagram
+        run: mise trust && mise x "typst@$TYPST" -- typst compile --ignore-system-fonts --root . compliance/BLOCK-DIAGRAM.typ "$COMPLIANCE_OUT/hdmi-cec-block-diagram.pdf"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hdmi-cec-compliance
+          path: hardware/pcb/${{ env.COMPLIANCE_OUT }}/
+          if-no-files-found: error
 
   changes:
     if: github.event_name == 'push' || github.event_name == 'pull_request'

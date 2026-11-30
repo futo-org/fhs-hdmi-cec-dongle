@@ -54,7 +54,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ needs.release-please.outputs.hardware-tag }}
-      ASSETS: hdmi-cec-production hdmi-cec-panel-production hdmi-cec-step hdmi-cec-case-step hdmi-cec-case-stl fhs-cec-programming
+      ASSETS: hdmi-cec-production hdmi-cec-panel-production hdmi-cec-step hdmi-cec-compliance hdmi-cec-case-step hdmi-cec-case-stl fhs-cec-programming
     steps:
       - uses: actions/download-artifact@v4
         with:
