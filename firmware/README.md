@@ -73,7 +73,7 @@ running firmware, then flashes whichever bootloader appears:
 
 - **The FHS bootloader**: `dfu-util` writes `fhs-cec-app.bin`, then the task detaches back to
   the application.
-- **The STM32 ROM bootloader**: firmware 0.1.0 and 0.2.0 predate the FHS bootloader and detach
+- **The STM32 ROM bootloader**: firmware 0.1.0 predates the FHS bootloader and detaches
   into the ROM, as does a dongle with the `DFU` jumper bridged. `dfu-util` writes
   `fhs-cec-full.bin` from `0x08000000`. Firmware 0.1.0 has no DFU runtime interface, so for a
   dongle reporting that version (USB `bcdDevice` `0x0010`) the task sends the old `ENTER_DFU`

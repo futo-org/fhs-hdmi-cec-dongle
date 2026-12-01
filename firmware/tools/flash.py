@@ -5,7 +5,7 @@
     flash.py write APP_BIN FULL_BIN flash whichever bootloader the dongle reaches
 
 Firmware with the FHS bootloader detaches into it, and gets APP_BIN. Firmware
-0.1.0 and 0.2.0 predate it and detach into the STM32 ROM bootloader, as does a
+0.1.0 predates it and detaches into the STM32 ROM bootloader, as does a
 dongle with the DFU jumper bridged; those get FULL_BIN, the bootloader and the
 application together.
 """
