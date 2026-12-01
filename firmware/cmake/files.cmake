@@ -4,6 +4,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/Src/sysmem.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/Src/main.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/Src/adapter.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Src/boot_health.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Src/boot_state.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/Src/bootloader.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/Src/cec.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/Src/led.c"
@@ -11,6 +13,7 @@ target_sources(${PROJECT_NAME} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/Src/stm32f0xx_it.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/Src/system_clock.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/Src/usb.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Src/usb_serial.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/Src/startup_stm32f0x2xx.S"
 )
 

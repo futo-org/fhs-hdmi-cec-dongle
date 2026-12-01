@@ -69,10 +69,9 @@ enum fhs_cec_request {
 	   display over DDC. Stalls if the display does not answer. Only with
 	   FHS_CEC_CAP_EDID. */
 	FHS_CEC_REQ_GET_EDID = 0x08,
-	/* No data. The device acknowledges, then resets into the ROM USB DFU
-	   bootloader. Answered whatever the recipient, so a host tool can send
-	   it to the device while the driver holds the interface. Only with
-	   FHS_CEC_CAP_DFU. */
+	/* Firmware 0.1.0 only, with FHS_CEC_CAP_DFU. No data. The device
+	   acknowledges, then resets into the ROM USB DFU bootloader. Later
+	   firmware has a standard DFU runtime interface instead. */
 	FHS_CEC_REQ_ENTER_DFU = 0x09,
 };
 

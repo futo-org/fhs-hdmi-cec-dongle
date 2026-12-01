@@ -28,23 +28,11 @@
 ******************************************************************************
 */
 
-/* Memories definition */
-MEMORY
-{
-  RAM    (xrw)    : ORIGIN = 0x20000000,   LENGTH = 16K
-  FLASH    (rx)    : ORIGIN = 0x8000000,   LENGTH = 126K
-  SETTINGS (r)     : ORIGIN = 0x801F800,   LENGTH = 2K
-}
-
-/* Last flash page, kept out of the image for settings.c */
-_settings_page = ORIGIN(SETTINGS);
-_settings_page_size = LENGTH(SETTINGS);
+/* The application, started by the bootloader */
+INCLUDE layout.ld
 
 /* Entry Point */
 ENTRY(Reset_Handler)
-
-/* Highest address of the user mode stack */
-_estack = ORIGIN(RAM) + LENGTH(RAM); /* end of "RAM" Ram type memory */
 
 _Min_Heap_Size = 0x200; /* required amount of heap */
 _Min_Stack_Size = 0x400; /* required amount of stack */
@@ -53,15 +41,23 @@ _Min_Stack_Size = 0x400; /* required amount of stack */
 SECTIONS
 {
 
-  /* The startup code into "FLASH" Rom type memory */
+  /* The startup code into "IMAGE" Rom type memory */
   .isr_vector :
   {
     . = ALIGN(4);
     KEEP(*(.isr_vector)) /* Startup code */
     . = ALIGN(4);
-  } >FLASH
+  } >IMAGE
 
-  /* The program code and other data into "FLASH" Rom type memory */
+  /* Read by the bootloader at a fixed address; tools/image.py fills in its size and CRC */
+  .app_header :
+  {
+    KEEP(*(.app_header))
+  } >IMAGE
+  ASSERT(SIZEOF(.isr_vector) == _ram_vectors_size, "vector table does not match RAM_VECTORS")
+  ASSERT(ADDR(.app_header) == _app_header, ".app_header is not where the bootloader reads it")
+
+  /* The program code and other data into "IMAGE" Rom type memory */
   .text :
   {
     . = ALIGN(4);
@@ -76,23 +72,23 @@ SECTIONS
 
     . = ALIGN(4);
     _etext = .;        /* define a global symbols at end of code */
-  } >FLASH
+  } >IMAGE
 
-  /* Constant data into "FLASH" Rom type memory */
+  /* Constant data into "IMAGE" Rom type memory */
   .rodata :
   {
     . = ALIGN(4);
     *(.rodata)         /* .rodata sections (constants, strings, etc.) */
     *(.rodata*)        /* .rodata* sections (constants, strings, etc.) */
     . = ALIGN(4);
-  } >FLASH
+  } >IMAGE
 
   .ARM.extab (READONLY) : /* The "READONLY" keyword is only supported in GCC11 and later, remove it if using GCC10 or earlier. */
   {
     . = ALIGN(4);
     *(.ARM.extab* .gnu.linkonce.armextab.*)
     . = ALIGN(4);
-  } >FLASH
+  } >IMAGE
 
   .ARM (READONLY) : /* The "READONLY" keyword is only supported in GCC11 and later, remove it if using GCC10 or earlier. */
   {
@@ -101,7 +97,7 @@ SECTIONS
     *(.ARM.exidx*)
     __exidx_end = .;
     . = ALIGN(4);
-  } >FLASH
+  } >IMAGE
 
   .preinit_array (READONLY) : /* The "READONLY" keyword is only supported in GCC11 and later, remove it if using GCC10 or earlier. */
   {
@@ -110,7 +106,7 @@ SECTIONS
     KEEP (*(.preinit_array*))
     PROVIDE_HIDDEN (__preinit_array_end = .);
     . = ALIGN(4);
-  } >FLASH
+  } >IMAGE
 
   .init_array (READONLY) : /* The "READONLY" keyword is only supported in GCC11 and later, remove it if using GCC10 or earlier. */
   {
@@ -120,7 +116,7 @@ SECTIONS
     KEEP (*(.init_array*))
     PROVIDE_HIDDEN (__init_array_end = .);
     . = ALIGN(4);
-  } >FLASH
+  } >IMAGE
 
   .fini_array (READONLY) : /* The "READONLY" keyword is only supported in GCC11 and later, remove it if using GCC10 or earlier. */
   {
@@ -130,7 +126,7 @@ SECTIONS
     KEEP (*(.fini_array*))
     PROVIDE_HIDDEN (__fini_array_end = .);
     . = ALIGN(4);
-  } >FLASH
+  } >IMAGE
 
   /* Used by the startup to initialize data */
   _sidata = LOADADDR(.data);
@@ -146,7 +142,7 @@ SECTIONS
 
     . = ALIGN(4);
 
-  } >RAM AT> FLASH
+  } >RAM AT> IMAGE
 
   .tdata : ALIGN(4)
   {
@@ -155,7 +151,7 @@ SECTIONS
     _edata = .;        /* define a global symbol at data end */
     PROVIDE(__data_end = .);
     PROVIDE(__tdata_end = .);
-  } >RAM AT> FLASH
+  } >RAM AT> IMAGE
   PROVIDE( __tdata_start = ADDR(.tdata) );
   PROVIDE( __tdata_size = __tdata_end - __tdata_start );
 
@@ -206,13 +202,6 @@ SECTIONS
   } >RAM
   PROVIDE( __bss_size = __bss_end - __bss_start );
   PROVIDE( __non_tls_bss_start = ADDR(.bss) );
-
-  /* Left alone by startup, so it survives a software reset */
-  .noinit (NOLOAD) : ALIGN(4)
-  {
-    *(.noinit)
-    *(.noinit*)
-  } >RAM
 
   /* User_heap_stack section, used to check that there is enough "RAM" Ram  type memory left */
   ._user_heap_stack (NOLOAD) :

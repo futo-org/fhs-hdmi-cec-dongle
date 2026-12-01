@@ -1,7 +1,9 @@
 #include "usb.h"
 #include "adapter.h"
 #include "board.h"
+#include "bootloader.h"
 #include "main.h"
+#include "usb_serial.h"
 #include "version.h"
 
 #include "fhs-cec-proto.h"
@@ -13,11 +15,14 @@
 
 #define EVENT_POLL_INTERVAL_MS 1U
 #define MAX_POWER_MA           100U
-#define SERIAL_HEX_DIGITS      24U          /* 96-bit unique ID */
 #define STRING_MAX_CHARS       32U
+#define DFU_DETACH_TIMEOUT_MS  1000U
+#define DFU_TRANSFER_SIZE      2048U
+#define DFU_DETACH_DELAY_MS    10U          /* lets the DETACH status stage reach the host */
 
 enum {
     ITF_NUM_CEC,
+    ITF_NUM_DFU,
 #if FHS_CEC_DEBUG_SHELL
     ITF_NUM_CDC_COMM,
     ITF_NUM_CDC_DATA,
@@ -42,14 +47,15 @@ enum {
     STRID_SERIAL,
     STRID_CEC,
     STRID_CDC,
+    STRID_DFU,
 };
 
 #define CEC_ITF_DESC_LEN (sizeof(tusb_desc_interface_t) + sizeof(tusb_desc_endpoint_t))
 
 #if FHS_CEC_DEBUG_SHELL
-#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + CEC_ITF_DESC_LEN + TUD_CDC_DESC_LEN)
+#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + CEC_ITF_DESC_LEN + TUD_DFU_RT_DESC_LEN + TUD_CDC_DESC_LEN)
 #else
-#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + CEC_ITF_DESC_LEN)
+#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + CEC_ITF_DESC_LEN + TUD_DFU_RT_DESC_LEN)
 #endif
 
 static const tusb_desc_device_t device_desc = {
@@ -84,6 +90,9 @@ static const uint8_t config_desc[] = {
     7, TUSB_DESC_ENDPOINT, EP_CEC_EVENTS, TUSB_XFER_INTERRUPT,
     U16_TO_U8S_LE(FHS_CEC_EVENT_PACKET_SIZE), EVENT_POLL_INTERVAL_MS,
 
+    TUD_DFU_RT_DESCRIPTOR(ITF_NUM_DFU, STRID_DFU, DFU_ATTR_WILL_DETACH | DFU_ATTR_CAN_DOWNLOAD,
+                          DFU_DETACH_TIMEOUT_MS, DFU_TRANSFER_SIZE),
+
 #if FHS_CEC_DEBUG_SHELL
     TUD_CDC_DESCRIPTOR(ITF_NUM_CDC_COMM, STRID_CDC, EP_CDC_NOTIFY, CDC_NOTIFY_SIZE,
                        EP_CDC_OUT, EP_CDC_IN, CDC_DATA_SIZE),
@@ -97,10 +106,13 @@ static const char *const strings[] = {
     [STRID_PRODUCT] = "FHS CEC Adapter",
     [STRID_CEC] = "HDMI-CEC",
     [STRID_CDC] = "FHS CEC debug console",
+    [STRID_DFU] = "FHS CEC firmware update",
 };
 
 static uint8_t event_ep;
 static uint8_t event_buf[FHS_CEC_EVENT_PACKET_SIZE];
+static bool dfu_detach_requested;
+static uint32_t dfu_detach_requested_at;
 
 /* --- the CEC interface, an application class driver --- */
 
@@ -171,6 +183,20 @@ bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_requ
     return adapter_control(rhport, stage, request);
 }
 
+/* TinyUSB calls this while it is still answering the DETACH request. */
+void tud_dfu_runtime_reboot_to_dfu_cb(void)
+{
+    dfu_detach_requested = true;
+    dfu_detach_requested_at = HAL_GetTick();
+}
+
+static void finish_dfu_detach(void)
+{
+    if (dfu_detach_requested && (HAL_GetTick() - dfu_detach_requested_at) >= DFU_DETACH_DELAY_MS) {
+        bootloader_enter();
+    }
+}
+
 int usb_event_send(const uint8_t *data, uint8_t len)
 {
     if (event_ep == 0U || !tud_mounted() || len > sizeof(event_buf)) {
@@ -196,19 +222,6 @@ uint8_t const *tud_descriptor_configuration_cb(uint8_t index)
     return config_desc;
 }
 
-static uint8_t serial_number(uint16_t *out)
-{
-    static const char hex[] = "0123456789ABCDEF";
-    const uint32_t uid[] = { HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2() };
-
-    for (uint8_t i = 0; i < SERIAL_HEX_DIGITS; i++) {
-        uint32_t word = uid[i / 8U];
-
-        out[i] = (uint16_t)hex[(word >> (28U - 4U * (i % 8U))) & 0xFU];
-    }
-    return SERIAL_HEX_DIGITS;
-}
-
 uint16_t const *tud_descriptor_string_cb(uint8_t index, uint16_t langid)
 {
     static uint16_t desc[1 + STRING_MAX_CHARS];
@@ -220,7 +233,7 @@ uint16_t const *tud_descriptor_string_cb(uint8_t index, uint16_t langid)
         desc[1] = 0x0409;           /* English (US) */
         chars = 1;
     } else if (index == STRID_SERIAL) {
-        chars = serial_number(&desc[1]);
+        chars = usb_serial_number(&desc[1]);
     } else if (index < TU_ARRAY_SIZE(strings) && strings[index] != NULL) {
         const char *s = strings[index];
 
@@ -275,6 +288,7 @@ void usb_task(void)
 #else
     tud_task();
 #endif
+    finish_dfu_detach();
 }
 
 void usb_irq_handler(void)

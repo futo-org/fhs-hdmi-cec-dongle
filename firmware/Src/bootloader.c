@@ -1,44 +1,26 @@
 #include "bootloader.h"
+#include "boot_image.h"
 #include "main.h"
 
-#define SYSTEM_MEMORY_BASE  0x1FFFC800U
-#define DFU_REQUEST_MAGIC   0xDF00B007U
-
-/* Jumping from a reset leaves the ROM a chip with default clocks and no
-   peripherals running, which is what it expects. */
-static uint32_t dfu_request __attribute__((section(".noinit")));
+const app_image_header_t app_image_header __attribute__((section(".app_header"), used)) = {
+    .magic = APP_IMAGE_MAGIC,
+};
 
 void bootloader_enter(void)
 {
-    dfu_request = DFU_REQUEST_MAGIC;
+    _boot_request = BOOT_REQUEST_DFU;
     NVIC_SystemReset();
 }
 
-/* Runs before RAM is initialised, so it touches no variables. The ROM's DFU
-   "leave" jumps to us with its own memory still mapped at address 0, so our
-   interrupts would land in ROM handlers. */
-void bootloader_map_flash(void)
+/* The Cortex-M0 has no vector table offset register, so the application's
+   vectors are copied to the start of RAM and RAM is mapped at address 0. */
+void early_init(void)
 {
-    __HAL_RCC_SYSCFG_CLK_ENABLE();
-    __HAL_SYSCFG_REMAPMEMORY_FLASH();
-}
+    uint32_t words = (uint32_t)_ram_vectors_size / sizeof(uint32_t);
 
-void bootloader_check(void)
-{
-    const uint32_t *vectors = (const uint32_t *)SYSTEM_MEMORY_BASE;
-    void (*rom_reset)(void);
-
-    __enable_irq();
-
-    if (dfu_request != DFU_REQUEST_MAGIC) {
-        return;
+    for (uint32_t i = 0; i < words; i++) {
+        _ram_vectors[i] = _app_start[i];
     }
-    dfu_request = 0;
-
     __HAL_RCC_SYSCFG_CLK_ENABLE();
-    __HAL_SYSCFG_REMAPMEMORY_SYSTEMFLASH();
-
-    rom_reset = (void (*)(void))vectors[1];
-    __set_MSP(vectors[0]);
-    rom_reset();
+    __HAL_SYSCFG_REMAPMEMORY_SRAM();
 }
