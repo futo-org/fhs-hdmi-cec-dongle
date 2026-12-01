@@ -70,20 +70,22 @@ def dfu_interface(dev, protocol):
     )
 
 
+# Any STM32 in ROM DFU mode shares 0483:df11, so the dongle's own IDs come first.
 def find():
+    dev = libusb_package.find(idVendor=USB_VID, idProduct=USB_PID)
+    if dev is not None:
+        if dfu_interface(dev, DFU_PROTOCOL_DFU_MODE) is not None:
+            return Mode.BOOTLOADER, dev
+        return Mode.FIRMWARE, dev
     if libusb_package.find(idVendor=ROM_VID, idProduct=ROM_PID) is not None:
         return Mode.ROM, None
-    dev = libusb_package.find(idVendor=USB_VID, idProduct=USB_PID)
-    if dev is None:
-        return None, None
-    if dfu_interface(dev, DFU_PROTOCOL_DFU_MODE) is not None:
-        return Mode.BOOTLOADER, dev
-    return Mode.FIRMWARE, dev
+    return None, None
 
 
 def detach(dev):
     uses_vendor_request = dev.bcdDevice <= LAST_VENDOR_DFU_FIRMWARE
     request = "ENTER_DFU" if uses_vendor_request else "DFU_DETACH"
+    target = Mode.ROM if uses_vendor_request else Mode.BOOTLOADER
     print("firmware {}: sending {}".format(firmware_version(dev.bcdDevice), request), flush=True)
     try:
         if uses_vendor_request:
@@ -96,6 +98,7 @@ def detach(dev):
                               itf.bInterfaceNumber)
     except usb.core.USBError as e:
         sys.exit("{} failed ({}): bridge the DFU jumper and replug".format(request, e))
+    return target
 
 
 def wait_for(modes):
@@ -129,8 +132,7 @@ def reach_bootloader():
     if mode is None:
         sys.exit("no dongle on USB: bridge the DFU jumper and replug instead")
     if mode is Mode.FIRMWARE:
-        detach(dev)
-        mode, _ = wait_for((Mode.BOOTLOADER, Mode.ROM))
+        mode, _ = wait_for((detach(dev),))
     print("in the {}".format(mode.value), flush=True)
     return mode
 
