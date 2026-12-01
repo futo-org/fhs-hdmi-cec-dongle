@@ -122,5 +122,5 @@ jobs:
           path: artifacts
       - name: Upload to release and publish
         run: |
-          gh release upload "$TAG" artifacts/fhs-cec-*.tar.gz --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" "artifacts/fhs-cec-$TAG.tar.gz" --repo "$GITHUB_REPOSITORY"
           gh release edit "$TAG" --draft=false --repo "$GITHUB_REPOSITORY"

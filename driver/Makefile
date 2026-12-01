@@ -4,6 +4,7 @@
 KDIR ?= /lib/modules/$(shell uname -r)/build
 FHS_CEC_VERSION := $(shell cat $(CURDIR)/VERSION)
 TARBALL := fhs-cec-$(FHS_CEC_VERSION)
+ARCHIVE := fhs-cec-driver-v$(FHS_CEC_VERSION).tar.gz
 DIST_FILES := Kbuild Makefile VERSION fhs-cec.c fhs-cec-proto.h \
 	70-fhs-cec.rules README.md LICENSE
 
@@ -20,12 +21,12 @@ install:
 
 clean:
 	rm -rf *.o *.ko *.mod *.mod.c *.mod.o .*.cmd .*.d .tmp_versions \
-		modules.order Module.symvers $(TARBALL) $(TARBALL).tar.gz
+		modules.order Module.symvers $(TARBALL) $(ARCHIVE)
 
 dkms-tarball:
 	rm -rf $(TARBALL)
 	mkdir $(TARBALL)
 	cp $(DIST_FILES) $(TARBALL)/
 	sed 's/@VERSION@/$(FHS_CEC_VERSION)/' dkms.conf > $(TARBALL)/dkms.conf
-	COPYFILE_DISABLE=1 tar -czf $(TARBALL).tar.gz $(TARBALL)
+	COPYFILE_DISABLE=1 tar -czf $(ARCHIVE) $(TARBALL)
 	rm -rf $(TARBALL)

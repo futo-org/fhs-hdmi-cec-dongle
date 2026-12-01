@@ -232,10 +232,10 @@ BUILD_EXCLUSIVE_CONFIG="CONFIG_USB CONFIG_CEC_CORE"
 
 ### Release artifact
 
-`mise run driver:dkms` → `fhs-cec-<ver>.tar.gz` containing `dkms.conf`, sources, `VERSION`, the udev rule and README. Install:
+`mise run driver:dkms` → `fhs-cec-driver-v<ver>.tar.gz` containing `dkms.conf`, sources, `VERSION`, the udev rule and README. Install:
 
 ```
-sudo tar -xzf fhs-cec-<ver>.tar.gz -C /usr/src
+sudo tar -xzf fhs-cec-driver-v<ver>.tar.gz -C /usr/src
 sudo dkms install fhs-cec/<ver>
 sudo install -m 644 /usr/src/fhs-cec-<ver>/70-fhs-cec.rules /etc/udev/rules.d/
 sudo udevadm control --reload

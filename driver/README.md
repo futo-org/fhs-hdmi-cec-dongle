@@ -17,7 +17,7 @@ Build tools, kernel headers and DKMS first:
 Then:
 
 ```
-sudo tar -xzf fhs-cec-<ver>.tar.gz -C /usr/src
+sudo tar -xzf fhs-cec-driver-v<ver>.tar.gz -C /usr/src
 sudo dkms install fhs-cec/<ver>
 sudo install -m 644 /usr/src/fhs-cec-<ver>/70-fhs-cec.rules /etc/udev/rules.d/
 sudo udevadm control --reload

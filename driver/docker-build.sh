@@ -40,7 +40,7 @@ for target in $TARGETS; do
 			apt-get install -y -qq build-essential dkms linux-headers-\$(dpkg --print-architecture) kmod >/dev/null
 			KVER=\$(ls /lib/modules | head -1)
 			cp -r /src /build && cd /build && make dkms-tarball
-			tar -xzf fhs-cec-*.tar.gz -C /usr/src
+			tar -xzf fhs-cec-driver-v*.tar.gz -C /usr/src
 			dkms add fhs-cec/\$(cat VERSION)
 			dkms build fhs-cec/\$(cat VERSION) -k \$KVER
 			dkms status"
