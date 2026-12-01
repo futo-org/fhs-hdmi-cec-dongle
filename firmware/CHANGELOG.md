@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.0](https://github.com/futo-org/fhs-hdmi-cec-dongle/compare/firmware-v0.1.0...firmware-v0.2.0) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **firmware:** usb dfu bootloader with rollback ([#17](https://github.com/futo-org/fhs-hdmi-cec-dongle/issues/17))
+
+### Features
+
+* **firmware:** usb dfu bootloader with rollback ([#17](https://github.com/futo-org/fhs-hdmi-cec-dongle/issues/17)) ([923e1e4](https://github.com/futo-org/fhs-hdmi-cec-dongle/commit/923e1e4837d83d0afc9c5cb37375e81cfbc781f7))
+
+
+### Bug Fixes
+
+* **firmware:** re-read settings page after flash write ([#18](https://github.com/futo-org/fhs-hdmi-cec-dongle/issues/18)) ([46a59b6](https://github.com/futo-org/fhs-hdmi-cec-dongle/commit/46a59b629c294617702e8da2e3067b8191af0144))
+
 ## 0.1.0 (2026-11-19)
 
 
