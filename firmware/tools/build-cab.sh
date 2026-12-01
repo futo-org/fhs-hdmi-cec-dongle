@@ -19,7 +19,7 @@ version="${2:?$USAGE}"
 out_cab="${3:?$USAGE}"
 fwupdtool="${FWUPDTOOL:-fwupdtool}"
 
-if [[ ! "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+if [[ ! "$version" =~ ^(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$ ]]; then
   echo "ERROR: version must be X.Y.Z, got ${version}" >&2
   exit 1
 fi
@@ -32,6 +32,12 @@ if ((major > MAX_MAJOR || minor > MAX_MINOR || patch > MAX_PATCH)); then
 fi
 release="$(printf '0x%04x' $(((major << 12) | (minor << 8) | patch)))"
 
+if [ ! -s "$app_bin" ]; then
+  echo "ERROR: ${app_bin} is missing or empty" >&2
+  exit 1
+fi
+app_data="$(base64 < "$app_bin" | tr -d '\n')"
+
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
@@ -40,7 +46,7 @@ cat > "${work}/dfu.builder.xml" << EOF
   <vendor>${VENDOR_ID}</vendor>
   <product>${PRODUCT_ID}</product>
   <release>${release}</release>
-  <data>$(base64 < "$app_bin" | tr -d '\n')</data>
+  <data>${app_data}</data>
 </firmware>
 EOF
 
