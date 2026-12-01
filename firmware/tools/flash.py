@@ -104,7 +104,10 @@ def detach(dev):
 def wait_for(modes):
     deadline = time.monotonic() + DEVICE_WAIT_S
     while time.monotonic() < deadline:
-        mode, dev = find()
+        try:
+            mode, dev = find()
+        except usb.core.USBError:
+            mode = None
         if mode in modes:
             return mode, dev
         time.sleep(POLL_S)
