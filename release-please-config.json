@@ -6,6 +6,7 @@
   "always-update": true,
   "draft": true,
   "force-tag-creation": true,
+  "bump-minor-pre-major": true,
   "packages": {
     "hardware": {
       "component": "hardware",
