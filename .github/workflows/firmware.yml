@@ -44,3 +44,26 @@ jobs:
         with:
           name: fhs-cec-firmware
           path: ${{ env.OUT }}/
+
+  cab:
+    needs: build
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Install fwupd
+        run: dnf -y -q install fwupd
+      - uses: actions/download-artifact@v4
+        with:
+          name: fhs-cec-firmware
+          path: firmware-out
+      - name: Build cabinet
+        run: |
+          VERSION=$(awk '$2 == "FW_VERSION_MAJOR" { major = $3 } $2 == "FW_VERSION_MINOR" { minor = $3 } $2 == "FW_VERSION_PATCH" { patch = $3 } END { print major "." minor "." patch }' firmware/Inc/version.h)
+          firmware/tools/build-cab.sh firmware-out/fhs-cec-firmware-app.bin "$VERSION" "fhs-cec-firmware-v$VERSION.cab"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fhs-cec-firmware-cab
+          path: fhs-cec-firmware-v*.cab
