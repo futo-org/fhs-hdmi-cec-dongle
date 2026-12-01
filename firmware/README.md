@@ -93,6 +93,16 @@ which also gives a dongle left in DFU mode version 0.0.0 so fwupd offers it an u
     [USB\VID_3A4C&PID_4663&REV_0000]
     Version = 0.0.0
 
+Each firmware release carries `fhs-cec-firmware-vX.Y.Z.cab`, the cabinet fwupd installs: a DFU
+file of `fhs-cec-app.bin` with `bcdDevice` as its release, and its metainfo.
+`tools/build-cab.sh` builds it, in CI and by hand. It needs fwupdtool 2.x, so on macOS run it in
+Fedora:
+
+    docker run --rm -v "$PWD:/fw" -w /fw fedora:latest bash -c \
+      'dnf -y -q install fwupd && tools/build-cab.sh build/Release/fhs-cec-app.bin 0.2.0 fhs-cec-firmware-v0.2.0.cab'
+
+The version must match `Inc/version.h`, which release-please bumps with each firmware release.
+
 On Linux the ST-LINK needs the udev rule once:
 
     sudo cp tools/49-stlink.rules /etc/udev/rules.d/
@@ -133,7 +143,7 @@ to the MCU: `EDID=OFF mise run build`. The driver then falls back to the stored 
 | `Inc/tusb_config.h` | TinyUSB options |
 | `Drivers/` | CMSIS, STM32F0xx HAL, TinyUSB 0.21.0 (device core, CDC, DFU, FSDEV port) |
 | `cmake/` | generated build config. Only `files.cmake` is yours to edit |
-| `tools/` | ST-LINK udev rule, `monitor.py`, `flash.py` (USB DFU), `image.py` (image header and full image) |
+| `tools/` | ST-LINK udev rule, `monitor.py`, `flash.py` (USB DFU), `image.py` (image header and full image), `build-cab.sh` (fwupd cabinet) |
 | `docs/` | ST PDFs + `.txt` pdftotext dumps (grep these) |
 | `ref/` | reference CEC code, not compiled |
 

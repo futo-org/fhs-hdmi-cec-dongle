@@ -6,6 +6,7 @@
   "always-update": true,
   "draft": true,
   "force-tag-creation": true,
+  "bump-minor-pre-major": true,
   "packages": {
     "hardware": {
       "component": "hardware",
@@ -13,7 +14,8 @@
     },
     "firmware": {
       "component": "firmware",
-      "initial-version": "0.1.0"
+      "initial-version": "0.1.0",
+      "extra-files": ["Inc/version.h"]
     },
     "driver": {
       "component": "driver",
