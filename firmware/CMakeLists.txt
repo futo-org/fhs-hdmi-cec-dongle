@@ -58,13 +58,14 @@ target_sources(${PROJECT_NAME} PRIVATE
   ${HAL_DIR}/Src/stm32f0xx_hal_uart_ex.c
 )
 
-# TinyUSB device stack, vendored like the HAL: device core, CDC, STM32 FSDEV port.
+# TinyUSB device stack, vendored like the HAL: device core, CDC, DFU runtime, STM32 FSDEV port.
 set(TUSB_DIR ${CMAKE_CURRENT_SOURCE_DIR}/Drivers/tinyusb/src)
 set(TUSB_SRCS
   ${TUSB_DIR}/tusb.c
   ${TUSB_DIR}/common/tusb_fifo.c
   ${TUSB_DIR}/device/usbd.c
   ${TUSB_DIR}/class/cdc/cdc_device.c
+  ${TUSB_DIR}/class/dfu/dfu_rt_device.c
   ${TUSB_DIR}/portable/st/stm32_fsdev/dcd_stm32_fsdev.c
   ${TUSB_DIR}/portable/st/stm32_fsdev/fsdev_common.c
 )
@@ -115,3 +116,21 @@ target_link_directories(${PROJECT_NAME} PRIVATE
 target_link_libraries(${PROJECT_NAME} PRIVATE
   # Add additional linker libraries here
 )
+
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/bootloader.cmake)
+
+# Relinking the application after the bootloader changes reruns image.py, so
+# the full image always holds the current bootloader. Release images must fit
+# the backup slot; Debug images are too large and run without rollback.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_dependencies(${PROJECT_NAME} ${BOOTLOADER})
+target_link_options(${PROJECT_NAME} PRIVATE -L${CMAKE_CURRENT_SOURCE_DIR})
+set_property(TARGET ${PROJECT_NAME} APPEND PROPERTY LINK_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/layout.ld"
+  "${CMAKE_CURRENT_BINARY_DIR}/${BOOTLOADER}.elf")
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/image.py
+          $<$<CONFIG:Release>:--require-rollback>
+          ${CMAKE_OBJCOPY} ${TOOLCHAIN_PREFIX}nm
+          $<TARGET_FILE:${BOOTLOADER}> $<TARGET_FILE:${PROJECT_NAME}> ${CMAKE_CURRENT_BINARY_DIR}
+  VERBATIM COMMAND_EXPAND_LISTS)

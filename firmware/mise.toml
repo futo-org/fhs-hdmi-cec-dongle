@@ -21,9 +21,11 @@ PYUSB = "uv run --quiet --with pyusb==1.3.1 --with libusb-package==1.0.30.1"
 # (/dev/cu.usbmodem*) and Windows (COM*). VID:PID from driver/fhs-cec-proto.h.
 SERIAL_PORT = "{{ env.SERIAL_PORT | default(value='hwgrep://3a4c:4663') }}"
 ELF = "build/{{ env.PRESET | default(value='Debug') }}/fhs-hdmi-controller.elf"
-BIN = "build/{{ env.PRESET | default(value='Debug') }}/fhs-hdmi-controller.bin"
-DFU_DEVICE = "0483:df11"        # STM32 ROM bootloader
-FLASH_BASE = "0x08000000"
+BOOT_ELF = "build/{{ env.PRESET | default(value='Debug') }}/fhs-cec-bootloader.elf"
+# Written by tools/image.py at the end of the build
+APP_BIN = "build/{{ env.PRESET | default(value='Debug') }}/fhs-cec-app.bin"
+FULL_BIN = "build/{{ env.PRESET | default(value='Debug') }}/fhs-cec-full.bin"
+FULL_HEX = "build/{{ env.PRESET | default(value='Debug') }}/fhs-cec-full.hex"
 
 [tasks.configure]
 description = "CMake configure (PRESET, default Debug; EDID, default ON)"
@@ -35,9 +37,9 @@ depends = ["configure"]
 run = "cmake --build --preset $PRESET"
 
 [tasks.load]
-description = "Build, flash and reset the board"
+description = "Build, flash the bootloader and application over SWD and reset the board"
 depends = ["build"]
-run = ["probe-rs download --chip $CHIP $ELF", "probe-rs reset --chip $CHIP"]
+run = ["probe-rs download --chip $CHIP --binary-format hex $FULL_HEX", "probe-rs reset --chip $CHIP"]
 
 [tasks.connect]
 description = "List probes + read DBGMCU_IDCODE, read-only"
@@ -45,22 +47,18 @@ run = ["probe-rs list", "probe-rs read --chip $CHIP b32 0x40015800 1"]
 
 # dfu-util is not mise-managed: brew install dfu-util / apt install dfu-util
 [tasks.dfu]
-description = "Reboot the running firmware into the ROM DFU bootloader"
-run = "$PYUSB tools/enter_dfu.py"
+description = "Reboot the running firmware into its DFU bootloader"
+run = "$PYUSB tools/flash.py detach"
 
 [tasks.flash]
 description = "Build, flash over USB DFU (no probe, no jumper on running firmware)"
 depends = ["build"]
-run = [
-    "arm-none-eabi-objcopy -O binary $ELF $BIN",
-    "$PYUSB tools/enter_dfu.py || echo 'waiting for a DFU device'",
-    "dfu-util -w -d $DFU_DEVICE -a 0 -s $FLASH_BASE:leave -D $BIN",
-]
+run = "$PYUSB tools/flash.py write $APP_BIN $FULL_BIN"
 
 [tasks.verify]
-description = "Check flash contents match the built ELF"
+description = "Check flash contents match the built bootloader and application"
 depends = ["build"]
-run = "probe-rs verify --chip $CHIP $ELF"
+run = ["probe-rs verify --chip $CHIP $BOOT_ELF", "probe-rs verify --chip $CHIP $ELF"]
 
 [tasks.erase]
 description = "Mass-erase the flash"

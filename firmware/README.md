@@ -15,20 +15,83 @@ The wire protocol is `../driver/fhs-cec-proto.h`, included by both sides.
 
     mise install            # one-time: fetch the pinned toolchain
     mise run build          # configure + build (Debug preset)
-    mise run load           # build, flash over SWD, reset
+    mise run load           # build, flash bootloader + application over SWD, reset
     mise run flash          # build, flash over USB DFU
     mise run monitor        # debug console over USB (Debug builds only)
     mise tasks              # full list
 
-`PRESET=Release mise run load` for the Release preset. Artifacts land in
-`build/<preset>/fhs-hdmi-controller.elf` + `.map`.
+`PRESET=Release mise run load` for the Release preset. Artifacts land in `build/<preset>/`:
 
-Flashing is SWD (`SWDIO`/`SWCLK`/`NRST` test points) with an ST-LINK and `probe-rs`, chip
-`STM32F072CB`. The `DFU` jumper (BOOT0) starts the ROM USB DFU bootloader instead.
+| File | What |
+|---|---|
+| `fhs-hdmi-controller.elf`, `.map` | the application |
+| `fhs-cec-bootloader.elf`, `.map` | the bootloader |
+| `fhs-cec-app.bin` | the application, what USB DFU and fwupd write |
+| `fhs-cec-full.bin`, `.hex` | bootloader and application from `0x08000000`, for SWD and the ROM bootloader |
 
-`mise run flash` needs no probe and no jumper: it sends the `ENTER_DFU` vendor request, the
-running firmware (Debug or Release) resets into the ROM bootloader, and `dfu-util` writes the
-image. A blank chip has no firmware to answer, so it needs the jumper.
+## Bootloader and flashing
+
+Flash holds a USB DFU bootloader, the application, a backup of the last good application, the
+boot state page and the settings page (`layout.ld`):
+
+| Region | Address | Size |
+|---|---|---|
+| Bootloader | `0x08000000` | 12 KiB |
+| Application | `0x08003000` | 56 KiB |
+| Backup | `0x08011000` | 56 KiB |
+| Boot state | `0x0801F000` | 2 KiB |
+| Settings | `0x0801F800` | 2 KiB |
+
+The bootloader (`bootloader/`) checks the application's header: a magic, the image size and a
+CRC-32 that `tools/image.py` writes after linking. It starts a valid image under the independent
+watchdog (about 13 s), which the application keeps fed. An image that has run with USB
+configured for 5 s writes a confirm record, keyed by its CRC, to the boot state page.
+
+| At reset | The bootloader |
+|---|---|
+| The application asked for DFU | copies a confirmed application to the backup slot, then stays in DFU mode until the host is idle for 30 s |
+| Confirmed image | starts it |
+| Unconfirmed image | starts it as a trial |
+| A trial hung (watchdog), reset itself 3 times, or ran 60 s without USB | restores the backup |
+| An interrupted write left no valid image | restores the backup |
+| A confirmed image hung | stays in DFU mode for 30 s, then starts it again |
+| Nothing to start or restore | stays in DFU mode |
+
+In DFU mode the dongle is `3a4c:4663` with `bcdDevice` `0x0000`. After a rollback it reports
+the old version again, so fwupd offers the same update; a second release fixes a bad one. The
+bootloader is never updated over USB: only SWD or the `DFU` jumper (BOOT0, the STM32 ROM
+bootloader) replace it.
+
+Release images must fit the backup slot; `tools/image.py` fails the build otherwise. Debug
+images are larger and fill both slots, so they run without rollback.
+
+The application links at `0x08003000`. The Cortex-M0 has no vector table offset register, so it
+copies its vectors to the start of RAM and maps RAM at address 0 before anything else runs.
+
+`mise run flash` needs no probe and no jumper. It sends the standard DFU `DETACH` request to the
+running firmware, then flashes whichever bootloader appears:
+
+- **The FHS bootloader**: `dfu-util` writes `fhs-cec-app.bin`, then the task detaches back to
+  the application.
+- **The STM32 ROM bootloader**: firmware 0.1.0 and 0.2.0 predate the FHS bootloader and detach
+  into the ROM, as does a dongle with the `DFU` jumper bridged. `dfu-util` writes
+  `fhs-cec-full.bin` from `0x08000000`. Firmware 0.1.0 has no DFU runtime interface, so for a
+  dongle reporting that version (USB `bcdDevice` `0x0010`) the task sends the old `ENTER_DFU`
+  vendor request instead.
+
+A blank chip has no firmware to answer, so it needs the jumper or SWD (`SWDIO`/`SWCLK`/`NRST`
+test points, an ST-LINK and `probe-rs`, chip `STM32F072CB`).
+
+fwupd's dfu plugin updates the application through the same bootloader. It needs this quirk,
+which also gives a dongle left in DFU mode version 0.0.0 so fwupd offers it an update:
+
+    [USB\VID_3A4C&PID_4663]
+    Plugin = dfu
+    VersionFormat = triplet
+    Flags = detach-for-attach,add-instance-id-rev
+
+    [USB\VID_3A4C&PID_4663&REV_0000]
+    Version = 0.0.0
 
 On Linux the ST-LINK needs the udev rule once:
 
@@ -39,8 +102,8 @@ On Linux the ST-LINK needs the udev rule once:
 
 | Preset | `FHS_CEC_DEBUG_SHELL` | USB interfaces | Size |
 |---|---|---|---|
-| Debug (`-O0`) | ON | CEC adapter + CDC-ACM debug console | ~101 KiB |
-| Release (`-Os`) | OFF | CEC adapter only | ~17 KiB |
+| Debug (`-O0`) | ON | CEC adapter + CDC-ACM debug console | ~108 KiB, no rollback |
+| Release (`-Os`) | OFF | CEC adapter only | ~19 KiB |
 
 The driver binds the CEC interface in both. Release compiles out the console, frame decoder,
 line diagnostics and fault injection.
@@ -53,6 +116,12 @@ to the MCU: `EDID=OFF mise run build`. The driver then falls back to the stored 
 | Path | What |
 |---|---|
 | `Src/main.c` | wiring only |
+| `bootloader/` | the USB DFU bootloader: image check, boot decision, backup and restore, watchdog, DFU descriptors |
+| `layout.ld` | flash and RAM regions shared by both linker scripts |
+| `Inc/boot_image.h` | the image header, confirm record and DFU request the bootloader and application share |
+| `Src/boot_state.c` | confirm records in the boot state page, shared with the bootloader |
+| `Src/boot_health.c` | the application's side of rollback: feeds the watchdog, confirms the image |
+| `Src/bootloader.c` | the application's side: image header, vector relocation, DFU request |
 | `Inc/board.h` | pin map |
 | `Src/cec.c` | CEC peripheral, ISR, transmit/receive, receiver watchdogs |
 | `Src/adapter.c` | the driver protocol: vendor requests in, events out, fault injection |
@@ -62,9 +131,9 @@ to the MCU: `EDID=OFF mise run build`. The driver then falls back to the stored 
 | `Src/led.c` | status LED |
 | `Src/cec_log.c`, `shell.c`, `console.c`, `cec_diag.c` | debug console only |
 | `Inc/tusb_config.h` | TinyUSB options |
-| `Drivers/` | CMSIS, STM32F0xx HAL, TinyUSB 0.21.0 (device core, CDC, FSDEV port) |
+| `Drivers/` | CMSIS, STM32F0xx HAL, TinyUSB 0.21.0 (device core, CDC, DFU, FSDEV port) |
 | `cmake/` | generated build config. Only `files.cmake` is yours to edit |
-| `tools/` | ST-LINK udev rule, `monitor.py` |
+| `tools/` | ST-LINK udev rule, `monitor.py`, `flash.py` (USB DFU), `image.py` (image header and full image) |
 | `docs/` | ST PDFs + `.txt` pdftotext dumps (grep these) |
 | `ref/` | reference CEC code, not compiled |
 
@@ -209,7 +278,7 @@ For whoever writes the userspace side:
 - CEC kernel clock: `RCC_CFGR3.CECSW` 0 = HSI/244, 1 = LSE.
 - `CEC_CFGR` and `CEC_IER` writable only with `CECEN=0`.
 - USB: NVIC 31 `USB_IRQn`, 1 KiB packet memory, internal D+ pull-up (`USB_BCDR.DPPU`).
-- Flash: 128 KiB, 2 KiB pages. The last page is `SETTINGS` in the linker script.
+- Flash: 128 KiB, 2 KiB pages. The last page is `SETTINGS` in `layout.ld`.
 
 ## Reference documents
 

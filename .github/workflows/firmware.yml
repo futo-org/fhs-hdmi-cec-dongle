@@ -20,7 +20,7 @@ jobs:
         working-directory: firmware
     env:
       PRESET: Release
-      ELF: build/Release/fhs-hdmi-controller.elf
+      BUILD: build/Release
       FIRMWARE: fhs-cec-firmware
       OUT: ${{ github.workspace }}/firmware-out
     steps:
@@ -36,8 +36,9 @@ jobs:
       - name: Package
         run: |
           mkdir -p "$OUT"
-          arm-none-eabi-objcopy -O ihex "$ELF" "$OUT/$FIRMWARE.hex"
-          arm-none-eabi-objcopy -O binary "$ELF" "$OUT/$FIRMWARE.bin"
+          cp "$BUILD/fhs-cec-full.hex" "$OUT/$FIRMWARE.hex"
+          cp "$BUILD/fhs-cec-full.bin" "$OUT/$FIRMWARE.bin"
+          cp "$BUILD/fhs-cec-app.bin" "$OUT/$FIRMWARE-app.bin"
           cp "$GITHUB_WORKSPACE/LICENSE" "$OUT/LICENSE"
       - uses: actions/upload-artifact@v4
         with:

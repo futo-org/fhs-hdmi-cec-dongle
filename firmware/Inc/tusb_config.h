@@ -10,6 +10,8 @@
 #define CFG_TUD_MAX_SPEED        OPT_MODE_FULL_SPEED
 #define CFG_TUD_ENDPOINT0_SIZE   64
 
+#define CFG_TUD_DFU_RUNTIME      1
+
 /* The bench console. Release builds leave the CDC interface out of the
    descriptors, but the class stays compiled: TinyUSB 0.21 cannot build with
    no built-in class at all (zero-size driver table in usbd.c). */
