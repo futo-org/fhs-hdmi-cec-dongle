@@ -14,14 +14,14 @@ typedef struct {
 /* Linker script: the last flash page, outside the image. */
 extern const uint8_t _settings_page[];
 
-static const settings_t *stored(void)
+static const volatile settings_t *stored(void)
 {
-    return (const settings_t *)_settings_page;
+    return (const volatile settings_t *)_settings_page;
 }
 
 uint16_t settings_phys_addr(void)
 {
-    const settings_t *s = stored();
+    const volatile settings_t *s = stored();
 
     if (s->magic != SETTINGS_MAGIC ||
         s->phys_addr != (uint16_t)~s->phys_addr_inverted) {
