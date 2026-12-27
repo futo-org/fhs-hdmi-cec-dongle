@@ -1,16 +1,11 @@
 #import "@preview/fletcher:0.5.8" as fletcher: diagram, node, edge
 
-#let schematic = read("../hdmi-cec.kicad_sch")
-#let title-field(name) = schematic.match(regex("\(" + name + " \"([^\"]*)\"\)")).captures.first()
-#let title = title-field("title")
-#let rev = title-field("rev")
+#import "board.typ": external, internal, rev, title
 
 #set document(title: title + " " + rev + " Block Diagram")
 #set page(paper: "a4", flipped: true, margin: 14mm, numbering: "1 / 1")
 #set text(font: "Libertinus Serif", size: 10pt)
 
-#let internal = rgb("#eef3fb")
-#let external = luma(245)
 #let rail = rgb("#b03a2e")
 #let part(ref, name, detail) = [*#ref* #name \ #text(size: 8pt, detail)]
 #let onboard(pos, body, name) = node(pos, body, name: name, fill: internal)
