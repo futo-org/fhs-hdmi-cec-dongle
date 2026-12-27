@@ -76,8 +76,8 @@ corrected the problem.
 + Disconnect the USB cable from the laptop. Wait 5 seconds. Connect it again.
 + Record the values. Load the page again and click *Run continuously*.
 + Set the TV to off and on again.
-+ Start the laptop again.
-+ Use the other dongle. If it operates correctly, the first dongle is defective.
++ Start the laptop again. Do the steps in _Start the test_.
++ Load the page again. Connect the other dongle. Do the steps in _Start the test_. If it operates correctly, the first dongle is defective.
 
 == Causes of failures
 
